@@ -4,7 +4,8 @@
 // with the same resumable API as the CLI, and `check_local_build`, which checks a file here without uploading it
 // (the code in ./local and ./inspect is generated from the CLI by scripts/sync-readiness.mjs), and the builder backend
 // tools in ./builder-backend.ts, and builder_start_from_document (./builder-intake.ts), which uploads a local document to start
-// a builder app. Only JSON-RPC goes to stdout; anything else goes to stderr.
+// a builder app. resources/list and resources/read (the chat card pages, MCP Apps) are passed through too. Only JSON-RPC
+// goes to stdout; anything else goes to stderr.
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -13,7 +14,10 @@ import { checkFile, InspectError } from './local/check';
 import { BACKEND_TOOL_NAMES, BACKEND_TOOLS, BackendToolError, runBackendTool } from './builder-backend';
 import { INTAKE_TOOL_NAMES, INTAKE_TOOLS, IntakeToolError, runIntakeTool } from './builder-intake';
 
-const VERSION = '1.0.16';
+const VERSION = '1.0.17';
+/** MCP Apps (SEP-1865): extension id and the mime type of its pages. */
+const UI_EXTENSION = 'io.modelcontextprotocol/ui';
+const APP_MIME = 'text/html;profile=mcp-app';
 const TOKEN = process.env.APPFORSHARE_TOKEN ?? '';
 const API = (process.env.APPFORSHARE_API ?? 'https://appforshare.io').replace(/\/$/, '');
 const UA = `appforshare-mcp/${VERSION}`;
@@ -200,7 +204,46 @@ async function upload(args: Record<string, unknown>) {
   } catch {
     // Readiness is extra; the upload worked.
   }
-  return { url: s.url, slug: s.slug, name: s.build?.name, version: s.build?.version, expiresAt: s.expiresAt, channel: s.channel, readiness };
+  const store = /\.(apk|aab)$/i.test(file) && s.slug ? await storeNext(s.slug) : null;
+  return { url: s.url, slug: s.slug, name: s.build?.name, version: s.build?.version, expiresAt: s.expiresAt, channel: s.channel, readiness, ...(store ? { store } : {}) };
+}
+
+type StoreNudge = { show: boolean; kind: 'publish' | 'update' | 'upgrade' | null; text?: string; upgrade?: { plan: 'PRO' | 'TEAM'; message: string } | null; url: string; command: string };
+
+/**
+ * Android upload: when this exact APK could go in the AppForShare Android store (the API's nudge on the publish view,
+ * apps/api/src/android-store/upload-nudge.ts), say how: the android_store_publish_upload tool (check first), the
+ * dashboard address, or the plan that allows it. Extra, short timeout, no retries; any error means nothing is added.
+ */
+async function storeNext(slug: string): Promise<Record<string, unknown> | null> {
+  const headers = { Authorization: `Bearer ${TOKEN}`, 'User-Agent': UA };
+  try {
+    const res = await fetch(`${API}/api/ci/android-store/uploads/${encodeURIComponent(slug)}`, { headers, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const n = ((await res.json()) as { nudge?: StoreNudge }).nudge;
+    if (!n?.show || !n.kind) return null;
+    void fetch(`${API}/api/ci/android-store/uploads/${encodeURIComponent(slug)}/nudge`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'shown', source: 'mcp', kind: n.kind }),
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => undefined);
+    const [path, hash] = n.url.split('#');
+    const url = `${path}${path.includes('?') ? '&' : '?'}from=mcp${hash ? `#${hash}` : ''}`;
+    if (n.kind === 'upgrade') {
+      return { canPublish: false, note: `This APK could be published on the AppForShare Android store on the ${n.upgrade?.plan === 'TEAM' ? 'Team' : 'Pro'} plan. ${n.upgrade?.message ?? ''}`.trim(), plansUrl: `${new URL(n.url).origin}/dashboard/billing` };
+    }
+    return {
+      canPublish: true,
+      note: n.kind === 'update' ? 'This version can go out as an update of its AppForShare Android store listing.' : 'This APK can be published on the AppForShare Android store (keeps the developer signature, automatic review first).',
+      tool: 'android_store_publish_upload',
+      ref: slug,
+      cli: n.command,
+      url,
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function handle(m: Rpc): Promise<void> {
@@ -214,13 +257,16 @@ async function handle(m: Rpc): Promise<void> {
         if (!TOKEN) log('APPFORSHARE_TOKEN is not set; tools will answer with an error until it is.');
         return reply({
           protocolVersion: asked,
-          capabilities: { tools: { listChanged: false } },
+          // resources + the MCP Apps extension: the chat card pages of show_needs_you, show_today and show_release_card
+          // come from the hosted server (resources/list and resources/read are passed through).
+          capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, extensions: { [UI_EXTENSION]: { mimeTypes: [APP_MIME] } } },
           serverInfo: { name: 'appforshare', title: 'AppForShare', version: VERSION, websiteUrl: 'https://appforshare.io/docs/mcp' },
           instructions:
             'AppForShare shares iOS and Android test builds by install link and tracks App Store and Google Play releases. upload_build uploads a local .ipa or .apk. ' +
             'check_local_build checks a local .ipa, .apk or .aab (store readiness, install problems, Security scan) without uploading it. ' +
             'builder_start_from_idea (an idea) or builder_start_from_document (a local PDF, DOCX, TXT or MD document) start a builder app with up to 3 questions; builder_answer_questions answers them and starts the design (credits: ask first). ' +
             'builder_backend_status, request_builder_backend_change, apply_builder_backend and export_builder_backend work on the managed backend of a builder app (export saves the file on this computer). ' +
+            'show_needs_you answers "what needs me", show_today the last 24 hours and show_release_card how one release is doing; hosts with MCP Apps show them as a card, elsewhere use the text answer. ' +
             'promote_build, delete_build, request_builder_backend_change and apply_builder_backend change things: ask the person first and pass confirm: true.',
         });
       }
@@ -239,6 +285,19 @@ async function handle(m: Rpc): Promise<void> {
         if (!tools.length) tools = SNAPSHOT;
         hosted = new Set(tools.map((t) => (t as { name?: string }).name ?? ''));
         return reply({ tools: [UPLOAD_TOOL, CHECK_TOOL, ...tools, ...BACKEND_TOOLS.filter((t) => !hosted.has(t.name)), ...INTAKE_TOOLS.filter((t) => !hosted.has(t.name))] });
+      }
+      case 'resources/list':
+      case 'resources/templates/list':
+      case 'resources/read': {
+        // The card pages live on the hosted server; without a token or offline there are none.
+        try {
+          const r = await remote({ jsonrpc: '2.0', id: m.id ?? 1, method: m.method, ...(m.params ? { params: m.params } : {}) });
+          return r.error ? send({ ...r, id: m.id }) : reply(r.result);
+        } catch (err) {
+          if (m.method === 'resources/list') return reply({ resources: [] });
+          if (m.method === 'resources/templates/list') return reply({ resourceTemplates: [] });
+          return fail(-32002, (err as Error).message);
+        }
       }
       case 'tools/call': {
         if (m.params?.name === UPLOAD_TOOL.name || m.params?.name === CHECK_TOOL.name) {

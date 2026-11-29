@@ -41,6 +41,7 @@ No local uploads needed? Use the hosted server instead: `https://appforshare.io/
 | `build_info` | One build with every store readiness finding and its fix. |
 | `get_security_scan` | Security scan findings of one build, MASVS mapped, with a fix each (Pro). |
 | `get_install_badge` | Download button for a README: Markdown and HTML of the Install test build badge for a build, or the live badge of a channel. Read only. |
+| `show_needs_you`, `show_today`, `show_release_card` | What needs you across the workspace, the last 24 hours, and how one release is doing, with counts and dashboard links. In clients with MCP Apps (Claude, ChatGPT, Codex) the answer also shows as a card in the chat; this server passes the card pages through (`resources/list`, `resources/read`). Cards only show and link. Read only (Pro and Team). |
 | `list_projects`, `whoami` | Projects in the account; account, plan and role of the token. |
 | `release_status`, `list_reviews` | App Store and Google Play release status and reviews. Read only. |
 | `promote_build`, `delete_build`, `restore_build` | Change a channel, delete a build or restore one deleted in the last 7 days. Developer role and `confirm: true` required. |

@@ -32,6 +32,9 @@ read tools; an upload token adds `create_upload_link` and `upload_from_url`.
 | `release_status` | App Store and Google Play versions, review state, TestFlight builds, Play tracks; needs a store connection | Pro |
 | `list_reviews` | Store reviews; replies are posted by a person in the dashboard | Pro |
 | `release_checklist` | Release checklist ticks, open blockers, whether the gated channel takes the build | Team |
+| `show_needs_you` | "What needs me": store releases in review or turned down, failed GitHub builds, readiness blocked builds, Android store holds, unresolved feedback, reviews without a reply, builder apps, unused upload links; counts and dashboard links, a card in MCP Apps clients | Pro |
+| `show_today` | The last 24 hours: builds, installs, new testers, feedback, store changes (Team: activity too); a card in MCP Apps clients | Pro |
+| `show_release_card` | How one release is doing: builds with readiness and installs, store state and rollout, feedback, checklist (Team); `build`, `project` or `app`, optional `version`; a card in MCP Apps clients | Pro |
 | `recent_activity` | Workspace activity with who did it; optional `project`, `kind` | Team |
 | `list_testers` | Testers with projects and groups; optional `project`, `group` | Team |
 | `release_defaults` | Saved release defaults per shared store app: What's New per language, phased release, Play track and percent | Pro |

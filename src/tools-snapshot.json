@@ -21,6 +21,80 @@
     }
   },
   {
+    "name": "show_needs_you",
+    "title": "What needs me",
+    "description": "What waits for the person across the workspace, in one answer: store releases in review or turned down, failed GitHub builds of the last 7 days, builds whose store readiness check is blocked, AppForShare Android store holds (takedowns, notices waiting for a response, asset checks on hold, rejected releases), unresolved tester feedback, store reviews waiting for a reply, builder apps waiting on the team (a design to review, a client who asked for changes, open client comments) and upload links not used yet. Each part has its exact count and the newest few items, each with its dashboard link. Use it for \"what needs me\", \"anything to do\" or \"what should I look at\". In hosts with MCP Apps it shows as a card; the text answer has the same facts. Read only. Pro and Team.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://appforshare/needs-you-087ca8c6ac9f.html"
+      },
+      "ui/resourceUri": "ui://appforshare/needs-you-087ca8c6ac9f.html"
+    }
+  },
+  {
+    "name": "show_today",
+    "title": "Last 24 hours",
+    "description": "The last 24 hours of the workspace: builds uploaded, installs (and the builds with the most), new testers (masked emails), tester feedback and App Store and Google Play status changes, and on Team the activity feed of who did what. Use it for \"how was today\", \"what happened\" or a daily summary. In hosts with MCP Apps it shows as a card; the text answer has the same facts. Read only. Pro and Team.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://appforshare/today-605529bc716e.html"
+      },
+      "ui/resourceUri": "ui://appforshare/today-605529bc716e.html"
+    }
+  },
+  {
+    "name": "show_release_card",
+    "title": "Release status card",
+    "description": "How one release is doing, in one card: the newest iOS and Android builds of the version with store readiness, installs and channels, App Store and TestFlight state, Google Play tracks with the rollout percent, open feedback and release blockers, and on Team the release checklist with approvals waiting. Give a build (id or install link slug), a project id, or the app (bundle id or package name); version is optional (default: the version of the newest build). Use it for \"how is release 2.4 doing\" or \"status of my app\". In hosts with MCP Apps it shows as a card; the text answer has the same facts. Read only. Pro and Team.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "build": {
+          "type": "string",
+          "description": "Build id or install link slug (optional)"
+        },
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects"
+        },
+        "app": {
+          "type": "string",
+          "description": "Bundle id (iOS, macOS) or package name (Android, Windows MSIX)"
+        },
+        "version": {
+          "type": "string",
+          "description": "Version as in the build, like 2.4.0 (optional)"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://appforshare/release-cda9625e2e50.html"
+      },
+      "ui/resourceUri": "ui://appforshare/release-cda9625e2e50.html"
+    }
+  },
+  {
     "name": "whoami",
     "title": "Who am I",
     "description": "The account, plan and role this AppForShare token works in, and whether the workspace requires two step sign in for members (read only; the rule is set in the dashboard).",
