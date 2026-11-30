@@ -2363,6 +2363,27 @@
     }
   },
   {
+    "name": "builder_integrations",
+    "title": "App builder integrations",
+    "description": "The integrations of one builder app (phase 1: maps) and how far each one is: state (off, needs_setup = on but a check fails, ready, problem = Google refused the key), allowed (on the workspace plan; maps are on Pro and Team, plan feature builderMaps), checks (level error, warn or info, each a plain sentence), the setup guide as numbered steps and the values to copy into Google Cloud Console (Android package, SHA-1 values of the signing keys, iPhone bundle ID), and which values are saved (keys only as set or not set). Maps use Google Maps on Android, Apple Maps on iPhone (no key) and Google Maps on web apps; \"show my location\" works only while the app is open. Read only: this tool never takes or changes a key. To turn maps on, save keys or run the live key check, the person uses the dashboard (app page, Integrations) or the CLI (appforshare builder integrations <app> maps --android-key <key>); keys never go through the chat. Once maps are ready, a chat edit can add a map to a screen (request_builder_change). Developer role. Every plan with an account (on Free: allowed false, the guide can still be read).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "integer",
+          "description": "Builder app id from builder_status"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "request_builder_backend_change",
     "title": "Ask the app builder to make or change a backend",
     "description": "Make the backend of a builder app, or change it, from plain words (\"members book classes, staff confirm them\", \"ask for a phone number on bookings\"). The AI writes the backend (tables, rules, sign in, files, automations) and it is checked against the safety rules; a live backend only changes after apply_builder_backend. Costs builder credits (backendSpec for a new backend, backendEdit for a change, see builder_status prices; given back when it fails). Tell the person the cost, ask, and pass confirm: true. Follow it with builder_backend_status. Developer role. Pro and Team (credits needed). On Free (design only) the call answers 403 code BUILDER_DESIGN_ONLY: tell the person building the app's code is on Pro and Team.",

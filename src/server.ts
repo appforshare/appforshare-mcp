@@ -14,7 +14,7 @@ import { checkFile, InspectError } from './local/check';
 import { BACKEND_TOOL_NAMES, BACKEND_TOOLS, BackendToolError, runBackendTool } from './builder-backend';
 import { INTAKE_TOOL_NAMES, INTAKE_TOOLS, IntakeToolError, runIntakeTool } from './builder-intake';
 
-const VERSION = '1.0.17';
+const VERSION = '1.0.18';
 /** MCP Apps (SEP-1865): extension id and the mime type of its pages. */
 const UI_EXTENSION = 'io.modelcontextprotocol/ui';
 const APP_MIME = 'text/html;profile=mcp-app';
