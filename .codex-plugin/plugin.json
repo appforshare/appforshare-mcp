@@ -1,6 +1,6 @@
 {
   "name": "appforshare",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "description": "Share iOS and Android test builds with AppForShare: sign in from the browser, upload with an install link and QR code, store readiness, channels, CI setup and install help.",
   "author": {
     "name": "AppForShare",

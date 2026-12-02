@@ -121,6 +121,32 @@
     }
   },
   {
+    "name": "list_members",
+    "title": "List team members",
+    "description": "Members and pending invites of this Team workspace with their workspace role (ADMIN, MANAGER, DEVELOPER, VIEWER, or NONE = No access: sees only the projects given to them) and their roles per project (projectRoles: projectId, project name, DEVELOPER or VIEWER; a project role replaces the workspace role on that project). projectRoles at the top says whether the plan has roles per project (Team). Read only: roles are changed in the dashboard (Team page) or with the CLI (appforshare members role <email> --project <id> --role developer) by the Owner or an Admin.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "signing_alerts",
+    "title": "Signing expiry alerts",
+    "description": "What stops iOS installs in the next 30 days: the provisioning profile of live iOS builds, the signing certificate in it, and the workspace re-sign certificate (upcoming: kind, label, project, liveBuilds, expiresAt, daysLeft, a plain sentence and a dashboard link), plus the alerts already sent (sent: threshold 30, 14 or 3 days, mailed). Every plan gets one email to the owner per new alert (at most one a day); webhooks says whether the workspace also gets the signing.expiring webhook event and a push (Pro and Team). App Store Connect distribution certificates are checked once a day by the alert job and appear under sent. Read only: AppForShare never renews or re-signs by itself; to keep testers installing, build again with a renewed profile or re-sign (resign_build).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "list_builds",
     "title": "List builds",
     "description": "Recent builds with install link, version, size, installs, store readiness status, channels and the known malware check status.",
@@ -201,7 +227,7 @@
   {
     "name": "build_info",
     "title": "Build details and store readiness",
-    "description": "One build: install link, version, installs, release notes, permissionsPlain (each permission in plain words: what it lets the app do, the app's own iOS reason verbatim, and isNew against the previous build of the app; facts, not a safety verdict) and the store readiness check (App Store and Google Play rules) with a fix for each finding. Expo apps also get their Expo facts (SDK, expo-updates runtime version, update channel and URL, development client) and the Expo checks (development build shared with testers, test build on the production channel, runtime version against native changes). Flutter apps also get their Flutter facts (build mode, engine and Dart version, obfuscation hint, Impeller flag) and the Flutter checks (debug or profile build shared with testers). malwareScan is the check for known malware run on every upload (status pending, clean, flagged, error or skipped, and scannedAt; it only finds malware that is already known, and a flagged build is held for staff review). desktop is set for macOS and Windows builds (Pro and Team): file kind, SHA-256, minimum OS, architectures, signature (developer-id, apple, adhoc, signed, unsigned) and signer, notarization ticket stapled or not (macOS), publisher and package name; testers download the file from the install page, and readiness lists unsigned, ad hoc signed and not notarized files. tv is set for Android builds that run on Android TV or Fire TV (a TV launcher activity or the leanback feature): a 6 digit TV address (address, url, code) a tester types with the remote into the TV browser or an app that opens web addresses, such as Downloader; it opens the same install page with its own password, access codes and limits, no client app; readiness then also checks the TV banner, the touchscreen requirement and the TV launcher. Guidance only, not a promise of store approval.",
+    "description": "One build: install link, version, installs, release notes, permissionsPlain (each permission in plain words: what it lets the app do, the app's own iOS reason verbatim, and isNew against the previous build of the app; facts, not a safety verdict) and the store readiness check (App Store and Google Play rules) with a fix for each finding. Expo apps also get their Expo facts (SDK, expo-updates runtime version, update channel and URL, development client) and the Expo checks (development build shared with testers, test build on the production channel, runtime version against native changes). Flutter apps also get their Flutter facts (build mode, engine and Dart version, obfuscation hint, Impeller flag) and the Flutter checks (debug or profile build shared with testers). malwareScan is the check for known malware run on every upload (status pending, clean, flagged, error or skipped, and scannedAt; it only finds malware that is already known, and a flagged build is held for staff review). desktop is set for macOS and Windows builds (Pro and Team): file kind, SHA-256, minimum OS, architectures, signature (developer-id, apple, adhoc, signed, unsigned) and signer, notarization ticket stapled or not (macOS), publisher and package name; testers download the file from the install page, and readiness lists unsigned, ad hoc signed and not notarized files. tv is set for Android builds that run on Android TV or Fire TV (a TV launcher activity or the leanback feature): a 6 digit TV address (address, url, code) a tester types with the remote into the TV browser or an app that opens web addresses, such as Downloader; it opens the same install page with its own password, access codes and limits, no client app; readiness then also checks the TV banner, the touchscreen requirement and the TV launcher. git is set when the upload sent where it came from (Pro and Team): commit and a commit link, branch, git tag, CI run link, repository, CI build number, CI provider, what sent it (cli, github-action, fastlane, gradle, bitrise) and the build tags. Guidance only, not a promise of store approval.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -692,7 +718,7 @@
   {
     "name": "promote_build",
     "title": "Put a build into a channel",
-    "description": "Make a build the newest in a channel (for example beta or live) so the channel link and QR code open it. Using an older build rolls the link back; apps already installed are not changed. On Team the gated channel (Live by default) refuses a build until its release checklist is ticked and no release blocker is open; see release_checklist. Ask the person first and pass confirm: true. Pro and Team, Developer role.",
+    "description": "Make a build the newest in a channel (for example beta or live) so the channel link and QR code open it. Using an older build rolls the link back; apps already installed are not changed. On Team the gated channel (Live by default) refuses a build until its release checklist is ticked and no release blocker is open; see release_checklist. A build below the minimum build of the channel (list_channels minBuild) is refused, so a rollback never locks testers out; the minimum is lowered in the dashboard or the CLI. Ask the person first and pass confirm: true. Pro and Team, Developer role.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1120,7 +1146,7 @@
   {
     "name": "list_channels",
     "title": "Channels of an app",
-    "description": "The channels of an app (beta, live and pull request channels such as pr-12), each with its stable link, the build it opens now per platform, follower counts and, for a pull request channel, the pull request number, repository and title. Pull request channels are made by uploads from the GitHub Action with pr-channel: true and deleted when the pull request closes (the builds stay). Name the app by bundle id (app) or project id. Read only: deleting a channel is in the dashboard or the CLI. Pro and Team.",
+    "description": "The channels of an app (beta, live and pull request channels such as pr-12), each with its stable link, the build it opens now per platform, follower counts and, for a pull request channel, the pull request number, repository and title. rule is set when the channel follows a git branch or a tag (new matching builds go in on their own; active false when the plan no longer runs it), and minBuild is the minimum supported build per platform (ios, android) that the in-app update check returns as minBuild, with mustUpdate for older app builds. Pull request channels are made by uploads from the GitHub Action with pr-channel: true and deleted when the pull request closes (the builds stay). Name the app by bundle id (app) or project id. Read only: deleting a channel is in the dashboard or the CLI. Pro and Team.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1155,6 +1181,63 @@
           "description": "Project id, instead of app"
         }
       }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "country_rules",
+    "title": "Country rules of a project",
+    "description": "Whether a project's tester pages (install page, channel link, build history page, downloads, update check and feedback) are limited by country: mode ONLY (only the listed countries) or NOT (every country except them), with ISO country codes. The country is the one Cloudflare reports for the visitor's network, so a VPN changes it; it is not a sanctions or compliance control. Signed in workspace members always pass. canChange says whether the plan allows turning it on or adding countries (Team). Name the app by bundle id (app) or project id. Read only: changes are in the dashboard (Owner or Admin) or the CLI.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "description": "Bundle id or package name of the app"
+        },
+        "project": {
+          "type": "integer",
+          "description": "Project id, instead of app"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "install_terms",
+    "title": "Install terms of a project",
+    "description": "The terms testers accept before installing a project's builds (the owner's own Markdown text and its version; a new version asks testers again), how many testers accepted each version and, on Team, the newest named acceptances (tester email or access code label, typed name, time, page language). Name the app by bundle id (app) or project id. Read only: the text is set in the dashboard (Owner or Admin) or the CLI.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "description": "Bundle id or package name of the app"
+        },
+        "project": {
+          "type": "integer",
+          "description": "Project id, instead of app"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "catalog_status",
+    "title": "Company app catalog",
+    "description": "The workspace's company app catalog (/apps on the workspace address or custom domain): whether it is on and live, its address, public or private (people sign in first with single sign on or an emailed code), whether search engines may index it, and every project with its listed state (projects of one app on iPhone and Android are listed together; private projects show only in a private catalog). The catalog shows only builds that are live and passed the malware check, and each Install button opens that build's own install page. Read only: changes are in the dashboard (Branding > App catalog) or the CLI (appforshare catalog show|hide). Pro (public catalog) and Team (private catalog).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
     },
     "annotations": {
       "readOnlyHint": true,

@@ -17,7 +17,7 @@ import { BACKEND_TOOL_NAMES, BACKEND_TOOLS, BackendToolError, runBackendTool } f
 import { INTAKE_TOOL_NAMES, INTAKE_TOOLS, IntakeToolError, runIntakeTool } from './builder-intake';
 import { DEFAULT_API, DeviceLoginError, openBrowser, pollDeviceLogin, readCreds, saveCreds, signOut, startDeviceLogin, type DeviceApproved, type DeviceStart } from './local/device-login';
 
-const VERSION = '1.0.19';
+const VERSION = '1.0.20';
 /** MCP Apps (SEP-1865): extension id and the mime type of its pages. */
 const UI_EXTENSION = 'io.modelcontextprotocol/ui';
 const APP_MIME = 'text/html;profile=mcp-app';
