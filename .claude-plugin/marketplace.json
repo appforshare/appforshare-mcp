@@ -1,0 +1,21 @@
+{
+  "name": "appforshare",
+  "owner": {
+    "name": "AppForShare",
+    "email": "support@appforshare.io",
+    "url": "https://appforshare.io"
+  },
+  "metadata": {
+    "description": "AppForShare plugin for Claude Code: share iOS and Android test builds by install link, check store readiness, set up CI and help testers who cannot install."
+  },
+  "plugins": [
+    {
+      "name": "appforshare",
+      "source": "./",
+      "description": "Share iOS and Android test builds: sign in from the browser, upload with an install link and QR code, store readiness, channels, CI setup and install help.",
+      "version": "1.0.19",
+      "homepage": "https://appforshare.io/docs/mcp#plugin",
+      "category": "development"
+    }
+  ]
+}

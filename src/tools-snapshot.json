@@ -201,7 +201,7 @@
   {
     "name": "build_info",
     "title": "Build details and store readiness",
-    "description": "One build: install link, version, installs, release notes, permissionsPlain (each permission in plain words: what it lets the app do, the app's own iOS reason verbatim, and isNew against the previous build of the app; facts, not a safety verdict) and the store readiness check (App Store and Google Play rules) with a fix for each finding. Expo apps also get their Expo facts (SDK, expo-updates runtime version, update channel and URL, development client) and the Expo checks (development build shared with testers, test build on the production channel, runtime version against native changes). Flutter apps also get their Flutter facts (build mode, engine and Dart version, obfuscation hint, Impeller flag) and the Flutter checks (debug or profile build shared with testers). malwareScan is the check for known malware run on every upload (status pending, clean, flagged, error or skipped, and scannedAt; it only finds malware that is already known, and a flagged build is held for staff review). desktop is set for macOS and Windows builds (Pro and Team): file kind, SHA-256, minimum OS, architectures, signature (developer-id, apple, adhoc, signed, unsigned) and signer, notarization ticket stapled or not (macOS), publisher and package name; testers download the file from the install page, and readiness lists unsigned, ad hoc signed and not notarized files. Guidance only, not a promise of store approval.",
+    "description": "One build: install link, version, installs, release notes, permissionsPlain (each permission in plain words: what it lets the app do, the app's own iOS reason verbatim, and isNew against the previous build of the app; facts, not a safety verdict) and the store readiness check (App Store and Google Play rules) with a fix for each finding. Expo apps also get their Expo facts (SDK, expo-updates runtime version, update channel and URL, development client) and the Expo checks (development build shared with testers, test build on the production channel, runtime version against native changes). Flutter apps also get their Flutter facts (build mode, engine and Dart version, obfuscation hint, Impeller flag) and the Flutter checks (debug or profile build shared with testers). malwareScan is the check for known malware run on every upload (status pending, clean, flagged, error or skipped, and scannedAt; it only finds malware that is already known, and a flagged build is held for staff review). desktop is set for macOS and Windows builds (Pro and Team): file kind, SHA-256, minimum OS, architectures, signature (developer-id, apple, adhoc, signed, unsigned) and signer, notarization ticket stapled or not (macOS), publisher and package name; testers download the file from the install page, and readiness lists unsigned, ad hoc signed and not notarized files. tv is set for Android builds that run on Android TV or Fire TV (a TV launcher activity or the leanback feature): a 6 digit TV address (address, url, code) a tester types with the remote into the TV browser or an app that opens web addresses, such as Downloader; it opens the same install page with its own password, access codes and limits, no client app; readiness then also checks the TV banner, the touchscreen requirement and the TV launcher. Guidance only, not a promise of store approval.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -401,7 +401,7 @@
   {
     "name": "list_feedback",
     "title": "Tester feedback",
-    "description": "Feedback testers sent from install pages and the in-app link, and on Team the TestFlight screenshot and crash feedback read from App Store Connect: bug reports, suggestions and other notes, newest first, with the source (page, app or testflight), the device, OS, build (and the TestFlight build) and how many screenshots or recordings came with it (open them in the dashboard link), and on Team the reply thread (team replies and tester answers). Read only.",
+    "description": "Feedback testers sent from install pages and the in-app link, and on Team the TestFlight screenshot and crash feedback read from App Store Connect: bug reports, suggestions and other notes, newest first, with the source (page, app or testflight), the device, OS, build (and the TestFlight build) and how many screenshots or recordings came with it (open them in the dashboard link), and on Team the reply thread (team replies and tester answers). Reports sent through the in-app link with logs (Pro and Team) also carry appData: the key values the app attached (user id, flavor, API endpoint and so on, obvious secrets masked) and the app log size, plus logExcerpt, the first 200 lines of the log (for up to 10 reports per answer; the full log is in the dashboard). Read only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1118,6 +1118,50 @@
     }
   },
   {
+    "name": "list_channels",
+    "title": "Channels of an app",
+    "description": "The channels of an app (beta, live and pull request channels such as pr-12), each with its stable link, the build it opens now per platform, follower counts and, for a pull request channel, the pull request number, repository and title. Pull request channels are made by uploads from the GitHub Action with pr-channel: true and deleted when the pull request closes (the builds stay). Name the app by bundle id (app) or project id. Read only: deleting a channel is in the dashboard or the CLI. Pro and Team.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "description": "Bundle id or package name of the app"
+        },
+        "project": {
+          "type": "integer",
+          "description": "Project id, instead of app"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ip_allowlist",
+    "title": "IP allowlist of a project",
+    "description": "The IP addresses and CIDR ranges a project's tester pages answer (install page, channel link, build history page, downloads and feedback); an empty list means any network. Signed in workspace members always pass, and the dashboard, API tokens and this server are never limited. canAdd says whether the plan allows adding addresses (Team); a list kept after a downgrade still applies. Name the app by bundle id (app) or project id. Read only: changes are in the dashboard (Owner or Admin) or the CLI.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "description": "Bundle id or package name of the app"
+        },
+        "project": {
+          "type": "integer",
+          "description": "Project id, instead of app"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "delete_build",
     "title": "Delete a build",
     "description": "Delete a build. Its install link stops working at once; it can be restored from the dashboard for 7 days. Ask the person first and pass confirm: true. Developer role.",
@@ -1247,7 +1291,7 @@
   {
     "name": "list_webhooks",
     "title": "List webhooks and recent deliveries",
-    "description": "Slack, Microsoft Teams, Google Chat, Discord, Telegram, Webex and generic webhooks of the workspace: name, kind, events, project, on or off, failures, last error, and with webhook (an id) its last 30 deliveries (event, delivered or failed, HTTP status, error). Never returns a webhook URL or signing secret. Adding or changing webhooks is done in the dashboard; a person can resend a delivery with the CLI (appforshare webhooks redeliver). Read only. Pro and Team, Owner or Admin.",
+    "description": "Slack, Microsoft Teams, Google Chat, Discord, Telegram, Webex, Chatwork and generic webhooks of the workspace: name, kind, events, project, on or off, failures, last error, and with webhook (an id) its last 30 deliveries (event, delivered or failed, HTTP status, error). Never returns a webhook URL or signing secret. Adding or changing webhooks is done in the dashboard; a person can resend a delivery with the CLI (appforshare webhooks redeliver). Read only. Pro and Team, Owner or Admin.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1896,6 +1940,76 @@
     }
   },
   {
+    "name": "android_store_reviews",
+    "title": "Android store ratings, reviews and downloads",
+    "description": "Ratings, reviews and download numbers of one AppForShare Android store listing of this workspace. downloads: total = exact downloads counted so far (one per person per day, bots left out; the public page shows it as a bucket such as 100+, in publicLabel), last7Days and last30Days; on Team also daily (90 days) and byVersion. ratings: average (1 decimal), count of visible ratings, reviews = visible ones with text, histogram of stars 5 to 1, hidden = ratings not shown; on Team also trend (per month: count, average). reviews: one page (10 per page, newest first) with id, stars, text, author (first name and initial only), versionName, createdAt, edited, helpful votes, reply (the developer reply, text and date), status (VISIBLE, HIDDEN = hidden automatically by the review rules, the AI check or after several reports, REMOVED = removed by AppForShare staff), hiddenReason, decidedBy (RULES, AI, REPORTS, STAFF) and reports. Moderation is automatic; nobody at AppForShare approves reviews one by one. filter: all, visible, hidden or unanswered (reviews with text and no reply yet). plan.replies = this workspace may reply (Pro and Team); canReply = this person may reply now. Read only. Every plan with an account.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects (optional)"
+        },
+        "app": {
+          "type": "string",
+          "description": "Android package name, for example com.example.app (optional; without project or app, the first store app)"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Page of reviews (default 1)"
+        },
+        "filter": {
+          "type": "string",
+          "enum": [
+            "all",
+            "visible",
+            "hidden",
+            "unanswered"
+          ],
+          "description": "Which reviews (default all)"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "android_store_reply_review",
+    "title": "Reply to an Android store review",
+    "description": "Posts (or replaces) the developer's one public reply to a review on this workspace's AppForShare Android store listing; the reply shows under the review on the public page. review = the review id from android_store_reviews. text = plain text, up to 1000 characters, no links or email addresses, no offensive words (refused with the reason otherwise). Show the person the exact reply text and ask before sending, then pass confirm: true. Owner, Admins and maintainers of the listing; Pro and Team.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "review": {
+          "type": "integer",
+          "description": "Review id from android_store_reviews"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The reply, plain text"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "true = post the reply now (ask the person first)"
+        }
+      },
+      "required": [
+        "review",
+        "text"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "builder_status",
     "title": "App builder status",
     "description": "The AI app builder of this workspace: builder credits left (plan credits and pack credits, the monthly amount), the credit price of each action (design, first app, small and large edit, builds), and the builder apps (id, name, status DRAFT, DESIGNED, GENERATED). With app (an id from this list): its AI steps (DESIGN, GENERATE, EDIT with status QUEUED, RUNNING, SUCCEEDED, FAILED; credits used, refunded = true when a step failed and its credits came back, fix attempts, the error), its builds (platform, where it ran, status, credits, refunded), and where the next iOS and Android builds can run with plain cost words: github = Your GitHub (the customer pays their own GitHub Actions minutes, 0 credits), eas_own = Your Expo account (billed by Expo, 0 credits), eas_ours = AppForShare on Expo (credits), self_hosted = AppForShare Linux (Android only, credits); options that are not possible now say why. appleSigning = the saved Apple signing for iOS builds on eas_ours: source workspace (the workspace re-signing certificate is reused, only the profile is per app) or app (the app's own .p12), certificate and profile names and expiry, stale = true when the workspace certificate was replaced after the profile was saved (names and expiry only; it is added in the dashboard, never through this tool). workspaceCertificate = the workspace re-signing certificate and whether it can sign builds. Apps have a kind: MOBILE (Expo, iOS and Android) or WEB (Vite + React site). comments = comments on the design screens (screenId, author, fromClient = written by a client on an approval link, resolved). approvalLinks = client approval links (Pro and Team; open links per app depend on the plan): label, url, state open, revoked or expired, views, the client decision APPROVED or CHANGES_REQUESTED with onCurrentDesign = false when the design changed since. WEB apps: webPreview.url = the current version on its own preview address (every plan; null while previews are off on the server; previews are a test host with a bar on every page, only the current and the previous version keep one), webPreview.switchedOff = true when a Free preview was switched off after webPreview.idleDays without a new version (a new version or an edit turns it back on), webPreview.usage = preview traffic this UTC month in bytes against the plan allowance (over it the preview shows an allowance page until next month), and deploy = the deploy checklist (version, hosting provider netlify or vercel, provider token saved (never shown), domain and DNS records with the live check, public env variables the code reads, secret names only), ready, and the last deploys (status, url, mock = test mode where nothing was uploaded, refunded). aiPausedUntil = set while new AI steps of the workspace wait because too many failed in 24 hours (their credits were given back); say the time. MOBILE apps: mobilePreview = the current version running in the browser (react-native-web, shown in a phone frame on the app page): url (null until ready), status PENDING or BUILDING (about a minute), READY, FAILED with error (the app itself still passed its checks), liveContent = CMSCure texts and lists load live in it; same allowance and switch off rules as web previews. Without app: packs = the credit packs (credits and price in USD cents; Pro and Team, features.creditPacks; bought by the workspace owner in the dashboard, App builder, never through this tool), canBuyPacks, nudges = plain plan notes at a limit (apps used, credits low or out) with where to go; repeat them in words, do not push. Read only. Every plan with an account; Your GitHub and Your Expo account work on every plan for iOS and Android, eas_ours is Pro and Team.",
@@ -2481,7 +2595,7 @@
   {
     "name": "start_builder_build",
     "title": "Start an app builder build",
-    "description": "Start a cloud build of a builder app for one platform. provider picks where it runs and who pays: github (the customer's own GitHub Actions minutes, 0 credits), eas_own (the customer's own Expo account, 0 credits), eas_ours (AppForShare on Expo: iOS and Android cost builder credits), self_hosted (AppForShare Linux, Android only, credits: a signed release APK and AAB made on our build servers, signed with the app's own key, then added as an AppForShare build with an install link, QR code and testers; each build runs on a fresh build machine of its own that is deleted afterwards and usually takes about 10 to 15 minutes; per plan a daily cap of Linux builds applies, Team builds go first). Without provider the app's or the workspace's saved choice is used; with none the call fails and lists the options, so nothing is spent on a guess. Tell the person the cost from builder_status first, ask, and pass confirm: true. Follow a build with builder_build. A build that fails on a paid provider, or on our side, is refunded. Developer role. github and eas_own on every plan (iOS too) for an app that has code; eas_ours and self_hosted on Pro and Team (on Free they answer 403 code BUILDER_DESIGN_ONLY), and eas_ours iOS needs the app's Apple signing saved in the dashboard (Builds, Apple signing: the provisioning profile, plus a .p12 when the workspace has no matching signing certificate). github needs the app's repository picked first (builder_github, set_builder_github): each build pushes the current version to it as a new commit (a pull request on its own branch when the branch has commits AppForShare did not make) and runs the AppForShare workflow there; github iOS also needs the Apple Team ID. eas_own needs the customer's Expo access token saved in the dashboard (App builder, Where builds run). Android builds on github, eas_own and eas_ours are signed with the app's own key, the same as Linux builds. Every provider brings the app file back as an AppForShare build with an install link.",
+    "description": "Start a cloud build of a builder app for one platform. provider picks where it runs and who pays: github (the customer's own GitHub Actions minutes, 0 credits), eas_own (the customer's own Expo account, 0 credits), eas_ours (AppForShare on Expo: iOS and Android cost builder credits), self_hosted (AppForShare Linux, Android only, credits: a signed release APK and AAB made on our build servers, signed with the app's own key, then added as an AppForShare build with an install link, QR code and testers; each build runs on a fresh build machine of its own that is deleted afterwards and usually takes about 10 to 15 minutes; per plan a daily cap of Linux builds applies, Team builds go first). Without provider the app's or the workspace's saved choice is used; with none the call fails and lists the options, so nothing is spent on a guess. Tell the person the cost from builder_status first, ask, and pass confirm: true. Follow a build with builder_build. A build that fails on a paid provider, or on our side, is refunded. Developer role. github and eas_own on every plan (iOS too) for an app that has code; eas_ours and self_hosted on Pro and Team (on Free they answer 403 code BUILDER_DESIGN_ONLY). An app made by the free generation on Free (one per account, it runs in the live preview only) has no builds on any provider until the workspace moves to Pro or Team: 403 code BUILDER_DESIGN_ONLY with taste true, and eas_ours iOS needs the app's Apple signing saved in the dashboard (Builds, Apple signing: the provisioning profile, plus a .p12 when the workspace has no matching signing certificate). github needs the app's repository picked first (builder_github, set_builder_github): each build pushes the current version to it as a new commit (a pull request on its own branch when the branch has commits AppForShare did not make) and runs the AppForShare workflow there; github iOS also needs the Apple Team ID. eas_own needs the customer's Expo access token saved in the dashboard (App builder, Where builds run). Android builds on github, eas_own and eas_ours are signed with the app's own key, the same as Linux builds. Every provider brings the app file back as an AppForShare build with an install link.",
     "inputSchema": {
       "type": "object",
       "properties": {

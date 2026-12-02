@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "appforshare": {
+      "command": "npx",
+      "args": ["-y", "appforshare-mcp@latest"]
+    }
+  }
+}

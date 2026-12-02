@@ -6,6 +6,8 @@
 // tools in ./builder-backend.ts, and builder_start_from_document (./builder-intake.ts), which uploads a local document to start
 // a builder app. resources/list and resources/read (the chat card pages, MCP Apps) are passed through too. Only JSON-RPC
 // goes to stdout; anything else goes to stderr.
+// Sign in (rival 14 item 2): APPFORSHARE_TOKEN wins; without it the token saved by browser sign in is used (the
+// sign_in tool here, `npx appforshare-mcp login` in a terminal, or `appforshare login` of the CLI: one shared file).
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -13,13 +15,24 @@ import SNAPSHOT from './tools-snapshot.json';
 import { checkFile, InspectError } from './local/check';
 import { BACKEND_TOOL_NAMES, BACKEND_TOOLS, BackendToolError, runBackendTool } from './builder-backend';
 import { INTAKE_TOOL_NAMES, INTAKE_TOOLS, IntakeToolError, runIntakeTool } from './builder-intake';
+import { DEFAULT_API, DeviceLoginError, openBrowser, pollDeviceLogin, readCreds, saveCreds, signOut, startDeviceLogin, type DeviceApproved, type DeviceStart } from './local/device-login';
 
-const VERSION = '1.0.18';
+const VERSION = '1.0.19';
 /** MCP Apps (SEP-1865): extension id and the mime type of its pages. */
 const UI_EXTENSION = 'io.modelcontextprotocol/ui';
 const APP_MIME = 'text/html;profile=mcp-app';
-const TOKEN = process.env.APPFORSHARE_TOKEN ?? '';
-const API = (process.env.APPFORSHARE_API ?? 'https://appforshare.io').replace(/\/$/, '');
+const ENV_TOKEN = process.env.APPFORSHARE_TOKEN ?? '';
+const ENV_API = process.env.APPFORSHARE_API ? process.env.APPFORSHARE_API.replace(/\/$/, '') : undefined;
+let TOKEN = ENV_TOKEN;
+let API = ENV_API ?? DEFAULT_API;
+/** Re-read on every message, so a sign in from the CLI or the sign_in tool counts at once. A saved api goes only with the saved token. */
+function refreshAuth() {
+  if (ENV_TOKEN) return;
+  const saved = readCreds();
+  TOKEN = saved.token ?? '';
+  API = ENV_API ?? (saved.api ? saved.api.replace(/\/$/, '') : DEFAULT_API);
+}
+const NO_TOKEN = 'Not signed in to AppForShare. Call the sign_in tool (the person approves a code in the browser), or run npx appforshare-mcp login in a terminal, or set APPFORSHARE_TOKEN to an API token from https://appforshare.io/dashboard/settings.';
 const UA = `appforshare-mcp/${VERSION}`;
 
 type Id = string | number | null;
@@ -64,6 +77,92 @@ const CHECK_TOOL = {
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 
+const SIGN_IN_TOOL = {
+  name: 'sign_in',
+  title: 'Sign in to AppForShare',
+  description:
+    'Sign this MCP server in to AppForShare without a token: returns a link and a short code. The person opens the link (a browser tab may open by itself), checks the code and the computer name, picks a workspace and approves. Call sign_in again to finish; it waits up to 45 seconds for the approval. The upload token (90 days) is saved on this computer, shared with the appforshare CLI. Every plan can sign in; uploads and most tools need Pro or Team.',
+  inputSchema: {
+    type: 'object',
+    properties: { restart: { type: 'boolean', description: 'Drop a sign in that is waiting and start a new one (new code)' } },
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+};
+
+const SIGN_OUT_TOOL = {
+  name: 'sign_out',
+  title: 'Sign out of AppForShare',
+  description:
+    'Sign out: the token saved on this computer by sign_in or appforshare login is revoked on AppForShare and removed from this computer. Ask the person first and pass confirm: true. A token set in APPFORSHARE_TOKEN is not touched.',
+  inputSchema: {
+    type: 'object',
+    properties: { confirm: { type: 'boolean', description: 'Must be true: the person agreed to sign out' } },
+    required: ['confirm'],
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+};
+
+/** The sign in this server started and is waiting on (one at a time). */
+type Pending = { start: DeviceStart; done: boolean; result?: DeviceApproved & { file: string }; error?: string; promise: Promise<void> };
+let pending: Pending | null = null;
+
+async function signIn(args: Record<string, unknown>) {
+  if (ENV_TOKEN) return { status: 'signed_in', via: 'APPFORSHARE_TOKEN', note: 'APPFORSHARE_TOKEN is set in this MCP server\'s env, so it is used and browser sign in is not needed. Remove it from the env to use browser sign in.' };
+  if (args.restart === true) pending = null;
+  if (pending && !pending.done) {
+    await Promise.race([pending.promise, sleep(45_000)]);
+  }
+  if (pending?.done) {
+    const p = pending;
+    pending = null;
+    if (p.error) throw new ToolError(p.error);
+    const r = p.result!;
+    return { status: 'signed_in', email: r.email, account: r.account, plan: r.plan, scope: r.scope, expiresAt: r.expiresAt, apiAccess: r.apiAccess, file: r.file, ...(r.note ? { note: r.note } : {}) };
+  }
+  if (pending) {
+    return { status: 'waiting', url: pending.start.verificationUriComplete, code: pending.start.userCode, message: `Still waiting. Ask the person to open ${pending.start.verificationUriComplete} and approve the code ${pending.start.userCode}, then call sign_in again.` };
+  }
+  let start: DeviceStart;
+  try {
+    start = await startDeviceLogin(API, 'mcp', VERSION, UA);
+  } catch (err) {
+    throw new ToolError(err instanceof DeviceLoginError ? err.message : String(err));
+  }
+  const api = API;
+  const entry: Pending = { start, done: false, promise: Promise.resolve() };
+  entry.promise = pollDeviceLogin(api, start, UA)
+    .then((ok) => {
+      entry.result = { ...ok, file: saveCreds(ok.token, api) };
+    })
+    .catch((err: unknown) => {
+      entry.error = err instanceof DeviceLoginError ? err.message : String(err);
+    })
+    .finally(() => {
+      entry.done = true;
+    });
+  pending = entry;
+  const opened = !process.env.APPFORSHARE_NO_BROWSER && openBrowser(start.verificationUriComplete);
+  return {
+    status: 'waiting',
+    url: start.verificationUriComplete,
+    code: start.userCode,
+    expiresInMinutes: Math.round(start.expiresIn / 60),
+    browserOpened: opened,
+    message: `Show the person this link and code: ${start.verificationUriComplete} (code ${start.userCode}). They sign in to AppForShare there, check the code and the computer name, pick a workspace and approve. Then call sign_in again to finish. The code works for ${Math.round(start.expiresIn / 60)} minutes.`,
+  };
+}
+
+async function signOutTool(args: Record<string, unknown>) {
+  if (args.confirm !== true) throw new ToolError('Ask the person first, then call sign_out with confirm: true.');
+  pending = null;
+  const r = await signOut(UA, ENV_API);
+  return {
+    ...r,
+    ...(r.removed && !r.revoked ? { note: 'The token could not be revoked from here; if it still works, revoke it in Settings, API tokens.' } : {}),
+    ...(ENV_TOKEN ? { envToken: 'APPFORSHARE_TOKEN is still set in this MCP server\'s env and keeps being used.' } : {}),
+  };
+}
+
 /** check_local_build: the same local check as `appforshare check` (generated copy in ./local and ./inspect). */
 async function checkLocal(args: Record<string, unknown>) {
   if (typeof args.path !== 'string' || !args.path.trim()) throw new ToolError('path is required');
@@ -91,13 +190,13 @@ async function checkLocal(args: Record<string, unknown>) {
   }
   const security = findings
     ? { ...r.security, access: 'findings' }
-    : { ...r.security, findings: [], passed: [], groups: [], access: 'counts', note: 'The Security scan findings with how to fix them are part of Pro and Team: set APPFORSHARE_TOKEN to a Pro or Team API token to see them.' };
+    : { ...r.security, findings: [], passed: [], groups: [], access: 'counts', note: 'The Security scan findings with how to fix them are part of Pro and Team: sign in (sign_in) to a Pro or Team workspace to see them.' };
   return { ...r, security };
 }
 
 /** One call to the hosted MCP endpoint. */
 async function remote(msg: Rpc): Promise<Rpc> {
-  if (!TOKEN) throw new ToolError('APPFORSHARE_TOKEN is not set. Create an API token at https://appforshare.io/dashboard/settings and add it to this MCP server\'s env.');
+  if (!TOKEN) throw new ToolError(NO_TOKEN);
   const res = await fetch(`${API}/api/mcp`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'User-Agent': UA },
@@ -155,7 +254,7 @@ function readChunk(fd: number, offset: number, length: number): Buffer {
 type Status = { status: string; error: string | null; url: string | null; slug: string | null; expiresAt: string | null; channel: { name: string; url: string } | null; build: { name: string; version: string | null } | null };
 
 async function upload(args: Record<string, unknown>) {
-  if (!TOKEN) throw new ToolError('APPFORSHARE_TOKEN is not set. Create an API token at https://appforshare.io/dashboard/settings.');
+  if (!TOKEN) throw new ToolError(NO_TOKEN);
   if (typeof args.path !== 'string' || !args.path.trim()) throw new ToolError('path is required');
   const file = resolve(args.path);
   if (!/\.(ipa|apk|aab|zip|dmg|pkg|msix|msixbundle|appx|appxbundle|msi)$/i.test(file)) {
@@ -247,14 +346,15 @@ async function storeNext(slug: string): Promise<Record<string, unknown> | null> 
 }
 
 async function handle(m: Rpc): Promise<void> {
+  refreshAuth();
   const reply = (result: unknown) => send({ jsonrpc: '2.0', id: m.id, result });
   const fail = (code: number, message: string) => send({ jsonrpc: '2.0', id: m.id ?? null, error: { code, message } });
   if (m.id === undefined) return; // notifications need no answer
   try {
     switch (m.method) {
       case 'initialize': {
+        if (!TOKEN) log('Not signed in: call the sign_in tool, run npx appforshare-mcp login, or set APPFORSHARE_TOKEN.');
         const asked = typeof m.params?.protocolVersion === 'string' ? m.params.protocolVersion : '2025-06-18';
-        if (!TOKEN) log('APPFORSHARE_TOKEN is not set; tools will answer with an error until it is.');
         return reply({
           protocolVersion: asked,
           // resources + the MCP Apps extension: the chat card pages of show_needs_you, show_today and show_release_card
@@ -262,7 +362,7 @@ async function handle(m: Rpc): Promise<void> {
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, extensions: { [UI_EXTENSION]: { mimeTypes: [APP_MIME] } } },
           serverInfo: { name: 'appforshare', title: 'AppForShare', version: VERSION, websiteUrl: 'https://appforshare.io/docs/mcp' },
           instructions:
-            'AppForShare shares iOS and Android test builds by install link and tracks App Store and Google Play releases. upload_build uploads a local .ipa or .apk. ' +
+            'AppForShare shares iOS and Android test builds by install link and tracks App Store and Google Play releases. Not signed in yet: call sign_in and show the person the link and code to approve in the browser, then call sign_in again. upload_build uploads a local .ipa or .apk. ' +
             'check_local_build checks a local .ipa, .apk or .aab (store readiness, install problems, Security scan) without uploading it. ' +
             'builder_start_from_idea (an idea) or builder_start_from_document (a local PDF, DOCX, TXT or MD document) start a builder app with up to 3 questions; builder_answer_questions answers them and starts the design (credits: ask first). ' +
             'builder_backend_status, request_builder_backend_change, apply_builder_backend and export_builder_backend work on the managed backend of a builder app (export saves the file on this computer). ' +
@@ -281,10 +381,10 @@ async function handle(m: Rpc): Promise<void> {
           log((err as Error).message);
         }
         // No token yet (or offline): show the tool list shipped with this version, so the person and directories
-        // can see every tool. Calls still need APPFORSHARE_TOKEN.
+        // can see every tool. Calls still need a sign in (sign_in) or APPFORSHARE_TOKEN.
         if (!tools.length) tools = SNAPSHOT;
         hosted = new Set(tools.map((t) => (t as { name?: string }).name ?? ''));
-        return reply({ tools: [UPLOAD_TOOL, CHECK_TOOL, ...tools, ...BACKEND_TOOLS.filter((t) => !hosted.has(t.name)), ...INTAKE_TOOLS.filter((t) => !hosted.has(t.name))] });
+        return reply({ tools: [SIGN_IN_TOOL, SIGN_OUT_TOOL, UPLOAD_TOOL, CHECK_TOOL, ...tools, ...BACKEND_TOOLS.filter((t) => !hosted.has(t.name)), ...INTAKE_TOOLS.filter((t) => !hosted.has(t.name))] });
       }
       case 'resources/list':
       case 'resources/templates/list':
@@ -300,10 +400,12 @@ async function handle(m: Rpc): Promise<void> {
         }
       }
       case 'tools/call': {
-        if (m.params?.name === UPLOAD_TOOL.name || m.params?.name === CHECK_TOOL.name) {
+        const LOCAL: Record<string, (a: Record<string, unknown>) => unknown> = { [UPLOAD_TOOL.name]: upload, [CHECK_TOOL.name]: checkLocal, [SIGN_IN_TOOL.name]: signIn, [SIGN_OUT_TOOL.name]: signOutTool };
+        const local = typeof m.params?.name === 'string' ? LOCAL[m.params.name] : undefined;
+        if (local) {
           try {
-            const a = (m.params.arguments ?? {}) as Record<string, unknown>;
-            const data = m.params.name === CHECK_TOOL.name ? await checkLocal(a) : await upload(a);
+            const a = (m.params!.arguments ?? {}) as Record<string, unknown>;
+            const data = await local(a);
             return reply({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data, isError: false });
           } catch (err) {
             return reply({ content: [{ type: 'text', text: err instanceof ToolError ? err.message : String(err) }], isError: true });
@@ -345,14 +447,43 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
   process.exit(0);
 }
 
-const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
-rl.on('line', (line) => {
-  if (!line.trim()) return;
-  let m: Rpc;
-  try {
-    m = JSON.parse(line) as Rpc;
-  } catch {
-    return send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+/** `npx appforshare-mcp login` / `logout` in a terminal: the same browser sign in, then exit (no MCP session). */
+async function terminal(cmd: 'login' | 'logout') {
+  if (cmd === 'logout') {
+    const r = await signOut(UA, ENV_API);
+    process.stdout.write(!r.removed ? 'No saved token.\n' : r.revoked ? `Signed out: the token was revoked and removed from ${r.file}.\n` : `Removed the saved token (${r.file}). If it still works, revoke it in Settings, API tokens.\n`);
+    return;
   }
-  void handle(m);
-});
+  const api = ENV_API ?? DEFAULT_API;
+  const start = await startDeviceLogin(api, 'mcp', VERSION, UA);
+  process.stdout.write(`To sign in, open ${start.verificationUri} and enter the code ${start.userCode}\nOr open: ${start.verificationUriComplete}\n`);
+  const opened = !process.argv.includes('--no-browser') && !process.env.CI && openBrowser(start.verificationUriComplete);
+  process.stdout.write(`${opened ? 'Opened your browser. ' : ''}Waiting for approval (the code works for ${Math.round(start.expiresIn / 60)} minutes)...\n`);
+  const ok = await pollDeviceLogin(api, start, UA);
+  const file = saveCreds(ok.token, api);
+  process.stdout.write(`Signed in as ${ok.email} (${ok.account}, plan ${ok.plan}). Token saved in ${file}${ok.expiresAt ? `, valid until ${ok.expiresAt.slice(0, 10)}` : ''}.\n${ok.note ? `${ok.note}\n` : ''}`);
+}
+
+const sub = process.argv[2];
+if (sub === 'login' || sub === 'logout') {
+  terminal(sub).then(
+    () => process.exit(0),
+    (err: unknown) => {
+      process.stderr.write(`appforshare-mcp: ${(err as Error).message}\n`);
+      process.exit(1);
+    },
+  );
+} else {
+
+  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on('line', (line) => {
+    if (!line.trim()) return;
+    let m: Rpc;
+    try {
+      m = JSON.parse(line) as Rpc;
+    } catch {
+      return send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+    }
+    void handle(m);
+  });
+}

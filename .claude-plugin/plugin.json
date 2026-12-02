@@ -1,0 +1,14 @@
+{
+  "name": "appforshare",
+  "version": "1.0.19",
+  "description": "Share iOS and Android test builds with AppForShare: sign in from the browser, upload with an install link and QR code, store readiness, channels, CI setup and install help. Slash commands /appforshare:setup, /appforshare:ship, /appforshare:ci and /appforshare:why-cant-install.",
+  "author": {
+    "name": "AppForShare",
+    "email": "support@appforshare.io",
+    "url": "https://appforshare.io"
+  },
+  "homepage": "https://appforshare.io/docs/mcp#plugin",
+  "repository": "https://github.com/appforshare/appforshare-mcp",
+  "license": "MIT",
+  "keywords": ["ios", "android", "beta testing", "app distribution", "ipa", "apk", "aab", "ci"]
+}

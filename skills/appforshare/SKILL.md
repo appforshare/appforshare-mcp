@@ -24,13 +24,16 @@ CLI. Both work in one workspace with the person's role there.
    artifact link) can go with `upload_from_url`.
    To check a build before sharing it, without uploading: `check_local_build` (npm server) or
    `npx appforshare check <file> --json`.
-3. **Fallback: the CLI, `npx appforshare`.** Needs an API token in `APPFORSHARE_TOKEN` (or `--token`), made under
-   Dashboard, Settings, API tokens. Never ask the person to paste a token into the chat; ask them to set the
-   environment variable themselves. Add `--json` when you need to read the result. Commands are in
+3. **Fallback: the CLI, `npx appforshare`.** Sign in once with `npx appforshare login`: it shows a code, the person
+   approves it in the browser and an upload token is saved on this computer (shared with the npm server). CI uses
+   an API token in `APPFORSHARE_TOKEN` (or `--token`), made under Dashboard, Settings, API tokens. Never ask the
+   person to paste a token into the chat. Add `--json` when you need to read the result. Commands are in
    [reference/cli.md](reference/cli.md).
+4. **Not signed in (npm server or plugin).** Tools answer "Not signed in": call `sign_in`, show the person the link
+   and code, and call `sign_in` again after they approve. `sign_out` (with the person's yes) revokes the token.
 
-Plans: the MCP server, the CLI and API tokens are part of Pro and Team. On Free, uploads happen on the website
-(https://appforshare.io); say so instead of trying workarounds. Tools and commands marked Team below need Team.
+Plans: every plan can sign in. The MCP server, uploads from the CLI and API tokens are part of Pro and Team. On
+Free, uploads happen on the website (https://appforshare.io); say so instead of trying workarounds. Tools and commands marked Team below need Team.
 Call `whoami` (or `npx appforshare whoami`) when you are not sure of the plan or role.
 For "how do I ... in AppForShare" or "where is ..." questions, call `find_app_steps` and give its steps with the exact
 button names; call it before saying AppForShare cannot do something.

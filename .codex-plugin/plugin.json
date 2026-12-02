@@ -1,0 +1,34 @@
+{
+  "name": "appforshare",
+  "version": "1.0.19",
+  "description": "Share iOS and Android test builds with AppForShare: sign in from the browser, upload with an install link and QR code, store readiness, channels, CI setup and install help.",
+  "author": {
+    "name": "AppForShare",
+    "email": "support@appforshare.io",
+    "url": "https://appforshare.io"
+  },
+  "homepage": "https://appforshare.io/docs/mcp#plugin",
+  "repository": "https://github.com/appforshare/appforshare-mcp",
+  "license": "MIT",
+  "keywords": ["ios", "android", "beta testing", "app distribution", "ipa", "apk", "aab", "ci"],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-mcp.json",
+  "interface": {
+    "displayName": "AppForShare",
+    "shortDescription": "Share iOS and Android test builds by install link",
+    "longDescription": "Sign in from the browser, upload .ipa, .apk and .aab builds and get an install link and QR code, read the App Store and Google Play readiness check, put builds into channels, write the CI workflow for your build system and find out why a tester cannot install.",
+    "developerName": "AppForShare",
+    "category": "Coding",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://appforshare.io",
+    "privacyPolicyURL": "https://appforshare.io/privacy",
+    "termsOfServiceURL": "https://appforshare.io/terms",
+    "defaultPrompt": [
+      "Set up AppForShare for this mobile project",
+      "Build this app and share it with my testers",
+      "Write a CI workflow that uploads each build to AppForShare"
+    ],
+    "brandColor": "#2563EB",
+    "screenshots": []
+  }
+}

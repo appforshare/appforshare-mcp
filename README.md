@@ -8,21 +8,55 @@ MCP server for [AppForShare](https://appforshare.io). Lets Claude Code, Cursor, 
 MCP clients upload iOS and Android builds, find install links, read the store readiness check and follow App Store
 and Google Play releases and reviews.
 
-Needs an AppForShare API token (Pro and Team), from https://appforshare.io/dashboard/settings, and Node 18 or newer.
+## Plugin for Claude Code and Codex
+
+This repository is also a plugin marketplace. The plugin runs this MCP server and adds the slash commands
+`/appforshare:setup` (sign in, first upload, a channel, notifications, iPhone devices, readiness),
+`/appforshare:ship` (build when the command is known, upload with branch and commit notes, link, QR and readiness),
+`/appforshare:ci` (writes the upload step for GitHub Actions, Bitrise, CircleCI, Codemagic, GitLab, Bitbucket or
+Azure) and `/appforshare:why-cant-install`.
+
+Claude Code:
+
+```text
+/plugin marketplace add appforshare/appforshare-mcp
+/plugin install appforshare@appforshare
+```
+
+Codex:
+
+```sh
+codex plugin marketplace add appforshare/appforshare-mcp
+```
+
+Then install the `appforshare` plugin from that marketplace in Codex and mention `$appforshare:setup`.
+
+## Sign in
+
+No token to copy: the `sign_in` tool (or `npx appforshare-mcp login`, or `npx appforshare login` of the CLI) shows a
+short code, you approve it at https://appforshare.io/device while signed in, and an upload token for 90 days is saved
+on this computer (`~/.config/appforshare/credentials.json`, mode 600), shared by the CLI and this server. `sign_out`
+revokes it. Every plan can sign in; uploads and most tools need Pro or Team. Node 18 or newer.
 
 ```json
 {
   "mcpServers": {
     "appforshare": {
       "command": "npx",
-      "args": ["-y", "appforshare-mcp"],
-      "env": { "APPFORSHARE_TOKEN": "afs_your_token" }
+      "args": ["-y", "appforshare-mcp"]
     }
   }
 }
 ```
 
 Claude Code:
+
+```sh
+claude mcp add appforshare -- npx -y appforshare-mcp
+```
+
+In CI or a shared machine, set an API token from https://appforshare.io/dashboard/settings instead; it wins over the
+saved sign in:
 
 ```sh
 claude mcp add appforshare --env APPFORSHARE_TOKEN=afs_your_token -- npx -y appforshare-mcp
@@ -34,6 +68,7 @@ No local uploads needed? Use the hosted server instead: `https://appforshare.io/
 
 | Tool | What it does |
 |---|---|
+| `sign_in`, `sign_out` | Browser sign in without a token (a link and a code to approve, then call `sign_in` again) and sign out (revokes the saved token). This npm server only. |
 | `upload_build` | Upload a local .ipa, .apk or .aab (release notes, channel). Returns the install link and readiness result. |
 | `check_local_build` | Check a local .ipa, .apk or .aab without uploading it: store readiness, install problems and the security scan (findings with a Pro or Team token). |
 | `create_upload_link`, `upload_from_url`, `check_upload` | A one time browser upload link for chat assistants (30 minutes), an upload from a public https URL, and their result. |
@@ -57,15 +92,16 @@ No local uploads needed? Use the hosted server instead: `https://appforshare.io/
 | `builder_import_figma` | Start from Figma (Pro and Team): whether Figma is connected, the screens of a Figma file, page or frame link, a readiness check of the picked screens (no credits), and a new App Builder app made from them (the design step uses builder credits; asks for confirmation first). The Figma token is connected in the dashboard, never through the tool |
 | `builder_backend_status`, `request_builder_backend_change`, `apply_builder_backend`, `export_builder_backend` | The managed backend of an App Builder app: its state in plain words, a change in plain words (builder credits, Pro and Team, `confirm: true`), making changes live (`confirm: true`; changes that remove data also need `confirmDataLoss: true` and are backed up first), and the backend code, data or a backup saved as a file on this computer. This npm server only. |
 
-Environment: `APPFORSHARE_TOKEN` (required), `APPFORSHARE_API` (default `https://appforshare.io`).
+Environment: `APPFORSHARE_TOKEN` (optional: without it the token saved by browser sign in is used), `APPFORSHARE_API` (default `https://appforshare.io`), `APPFORSHARE_NO_BROWSER` (do not open a browser tab on `sign_in`).
 
 ## Agent skill
 
 [`skills/appforshare`](skills/appforshare) is an agent skill (a folder with a `SKILL.md`) that tells Claude Code,
 Codex and other agents that load skills when to upload, which tools and CLI flags to use, how to read the store
 readiness result, and which actions need the person's confirmation. It points to the hosted OAuth server first and
-to `npx appforshare` as the fallback. Copy the folder to `~/.claude/skills/` (Claude Code, all projects),
-`.claude/skills/` in a project, or `~/.agents/skills/` (Codex). Free to use; the tools it calls need Pro or Team.
+to `npx appforshare` as the fallback. The plugin above installs it with the `setup`, `ship`, `ci` and
+`why-cant-install` skills; or copy the folders to `~/.claude/skills/` (Claude Code, all projects), `.claude/skills/`
+in a project, or `~/.agents/skills/` (Codex). Free to use; the tools it calls need Pro or Team.
 
 MIT licence.
 

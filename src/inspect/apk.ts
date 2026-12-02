@@ -127,6 +127,17 @@ export async function androidInspection(src: AndroidSource): Promise<Inspection>
     signatureV2: !!block,
     services,
   };
+  // Android TV and Fire TV (facts v7, as the API reads it in worker/facts.ts tvFacts).
+  const leanbackFeature = features.find((x) => x.name === 'android.software.leanback');
+  if (leanback || leanbackFeature) {
+    const touch = features.find((x) => x.name === 'android.hardware.touchscreen');
+    facts.tv = {
+      leanbackLauncher: leanback,
+      leanback: leanbackFeature ? (leanbackFeature.required ? 'required' : 'optional') : null,
+      touchscreenRequired: touch ? touch.required : true,
+      banner: !!app.attrs.banner || activities.some((a) => !!a.attrs.banner),
+    };
+  }
   const debuggable = bool('debuggable') === true;
   // Flutter build mode, as the API reads it (worker/facts.ts androidFlutter) without the binary scans.
   const kernel = files.entries.has('assets/flutter_assets/kernel_blob.bin');

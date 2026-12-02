@@ -228,6 +228,17 @@ export async function inspectAab(zip: ZipFile): Promise<AabInspection> {
       ...(services.includes('android.permission.BIND_VPN_SERVICE') ? (['vpn'] as const) : []),
     ],
   };
+  // Android TV and Fire TV (facts v7, as the API reads it).
+  const leanbackFeature = features.find((x) => x.name === 'android.software.leanback');
+  if (leanback || leanbackFeature) {
+    const touch = features.find((x) => x.name === 'android.hardware.touchscreen');
+    facts.tv = {
+      leanbackLauncher: leanback,
+      leanback: leanbackFeature ? (leanbackFeature.required ? 'required' : 'optional') : null,
+      touchscreenRequired: touch ? touch.required : true,
+      banner: !!app.attrs.banner || activities.some((a) => !!a.attrs.banner),
+    };
+  }
   const kernel = names.includes('assets/flutter_assets/kernel_blob.bin');
   const appLib = names.some((n) => /^lib\/[^/]+\/libapp\.so$/.test(n));
   if (kernel || appLib || names.some((n) => /^lib\/[^/]+\/libflutter\.so$/.test(n))) {

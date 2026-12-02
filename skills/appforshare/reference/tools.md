@@ -4,7 +4,8 @@ The MCP server itself is part of Pro and Team, so every tool needs at least Pro.
 "Confirm" means the Developer role and `confirm: true`, set only after the person agreed. `build` takes a build id
 or the slug of its install link.
 
-`upload_build` and `check_local_build` are only in the local npm server `appforshare-mcp`. Every other tool is on the
+`sign_in`, `sign_out`, `upload_build` and `check_local_build` are only in the local npm server `appforshare-mcp`
+(and the Claude Code and Codex plugin, which runs it). Every other tool is on the
 hosted server `https://appforshare.io/api/mcp` and passed through by the npm server. A read only API token sees only the
 read tools; an upload token adds `create_upload_link` and `upload_from_url`.
 
@@ -12,6 +13,8 @@ read tools; an upload token adds `create_upload_link` and `upload_from_url`.
 
 | Tool | What it returns | Plan |
 |---|---|---|
+| `sign_in` | Browser sign in without a token: returns a link and a code the person approves at appforshare.io/device; call again to finish (waits up to 45 seconds). Saves an upload token for 90 days on this computer. npm server only | Every plan |
+| `sign_out` | Revokes the saved token and removes it from this computer (`confirm: true`). npm server only | Every plan |
 | `whoami` | Account, plan and role of the connection | Pro |
 | `find_app_steps` | Where to click in the dashboard for a task, exact button names, and whether this plan and role allow it | Pro |
 | `check_local_build` | Checks a local .ipa, .apk or .aab (`path`) without uploading it: store readiness, install problems, security scan counts (findings with a Pro or Team token). npm server only | Pro |
@@ -45,6 +48,8 @@ read tools; an upload token adds `create_upload_link` and `upload_from_url`.
 | `rollout_plan` | Scheduled Google Play rollout plans of a shared app: steps, next step time, status and why | Team |
 | `store_upload_status` | Whether a build can be sent to TestFlight or a Google Play track and why not, the target store app, and every send so far with its status and the store answer. Each send shows its options (What to Test, TestFlight groups and beta review, Play release name, in-app update priority, not sent for review) and what happened to each. Sending is done in the dashboard or with `appforshare store-upload` / `upload --store-upload` | Pro |
 | `channel_followers` | People who follow a channel by email ("Email me new builds"): confirmed and pending counts, the plan cap and masked addresses, newest first. Name the app by `app` (bundle id) or `project`. Removing a follower is done in the dashboard or the CLI | Pro |
+| `list_channels` | Channels of an app (beta, live and pull request channels such as `pr-12`) with the stable link, the build each opens per platform, follower counts and, for a pull request channel, its number, repository and title. Read only; deleting is in the dashboard or the CLI | Pro |
+| `ip_allowlist` | The IP addresses and CIDR ranges a project's tester pages answer (empty = any network). Members always pass. Read only; changes are in the dashboard or the CLI | Team |
 | `get_store_pages` | Store pages (privacy policy, support, account deletion) of the shared App Store and Google Play apps: addresses, status, unpublished changes, what is still missing, facts read from the newest build. Optional `app`, `store`. Editing and publishing happen in the dashboard or the CLI. Not legal advice | Pro (one app), Team (every app) |
 | `cleanup_preview` | Which builds of a `project` an automatic clean up would move to the 7 day restore list now, the storage it would free, and which old builds it keeps on purpose (newest per platform, a channel's current build, client deliveries, store sends in the last 90 days, builds marked keep). Uses the saved rule, or `keep` (newest N per platform, 5 to 200) and `olderDays` (30, 60, 90 or 180). Nothing is deleted; a person runs a clean up with `appforshare cleanup` | Pro |
 | `intune_status` | Whether a build can be sent to the workspace's Microsoft Intune as a line of business app (enterprise or ad hoc .ipa, or an APK) and why not, the connection status (never the secret), and every send so far with its status and result. Assignment to groups stays in Intune. Sending is done by an Admin in the dashboard or with `appforshare store-upload <id> --to intune --yes` | Team |
