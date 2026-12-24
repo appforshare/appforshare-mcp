@@ -97,7 +97,7 @@
   {
     "name": "whoami",
     "title": "Who am I",
-    "description": "The account, plan and role this AppForShare token works in, and whether the workspace requires two step sign in for members (read only; the rule is set in the dashboard).",
+    "description": "The account, plan and role this AppForShare token works in, whether the plan is in a trial (trial.withCard false = the Pro trial without a card: smaller limits, builder credits once, back to Free at trial.endsAt unless the owner adds a card on the billing page; true = the card trial, charged at trial.endsAt unless cancelled), and whether the workspace requires two step sign in for members (read only; the rule is set in the dashboard).",
     "inputSchema": {
       "type": "object",
       "properties": {}
@@ -675,6 +675,259 @@
     },
     "annotations": {
       "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_planned_releases",
+    "title": "Release calendar of a project",
+    "description": "The release calendar of one project: planned releases with version, platforms, freeze, submit and release dates (calendar days in the time zone of the plan), status, release owner, notes, the next date with days left, and releaseUrl once a build of that version exists; the repeating plans with their owner rotation; and the members who can be a release owner. Lists what is ahead or still open; past: true adds the last year. Use it for \"when is the next release\" or \"who owns release 2.5.0\". It is a plan only: the state in the stores comes from release_status. Give a project id, or the app as its bundle id or package name. Read only. Team.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects"
+        },
+        "app": {
+          "type": "string",
+          "description": "Bundle id (iOS, macOS) or package name (Android, Windows MSIX)"
+        },
+        "past": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "plan_release",
+    "title": "Plan a release",
+    "description": "Add a planned release to the release calendar of a project: version, platforms, releaseOn and, when wanted, freezeOn and submitOn (freeze, then submit, then release), the release owner by email (a member who can open the project), notes, and how many days before each date the owner is reminded. With repeat it comes back every 1 to 4 weeks: the next ones are planned about 8 weeks ahead, versions count up from this one, and the members in rotation take turns as release owner (give rotation instead of owner). It plans and reminds only, nothing is submitted to a store. Ask the person first and pass confirm: true. Team, Developer role.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects"
+        },
+        "app": {
+          "type": "string",
+          "description": "Bundle id (iOS, macOS) or package name (Android, Windows MSIX)"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Version as it will be in the build, like 2.5.0"
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "macos",
+              "windows"
+            ]
+          }
+        },
+        "freezeOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Code freeze, YYYY-MM-DD"
+        },
+        "submitOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Day it goes to the store, YYYY-MM-DD"
+        },
+        "releaseOn": {
+          "type": "string",
+          "description": "Release day, YYYY-MM-DD"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "IANA name like Europe/Berlin; reminders go out at 09:00 there. A new plan takes the zone of the last one in the project, else UTC."
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Email of the release owner"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "remindDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 14,
+          "description": "Days before each date the reminder goes out; 1 when left out"
+        },
+        "repeat": {
+          "type": "object",
+          "properties": {
+            "everyWeeks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "description": "Emails of the members who take turns, first one first"
+            },
+            "versionStep": {
+              "type": "string",
+              "enum": [
+                "major",
+                "minor",
+                "patch"
+              ],
+              "default": "minor"
+            }
+          },
+          "required": [
+            "everyWeeks"
+          ]
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "version",
+        "platforms",
+        "releaseOn",
+        "confirm"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "update_planned_release",
+    "title": "Change a planned release",
+    "description": "Change one planned release by its id from list_planned_releases: dates, version, platforms, release owner (email, or null for nobody), notes, reminder days, or its status (planned, frozen, submitted, released, canceled). Give only what changes; null clears freezeOn, submitOn, owner or notes. In a repeating plan only this release changes. The status is a note for the team and changes nothing in a store. Give the same project or app as for the list. Ask the person first and pass confirm: true. Team, Developer role.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects"
+        },
+        "app": {
+          "type": "string",
+          "description": "Bundle id (iOS, macOS) or package name (Android, Windows MSIX)"
+        },
+        "id": {
+          "type": "integer",
+          "description": "Planned release id from list_planned_releases"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "macos",
+              "windows"
+            ]
+          }
+        },
+        "freezeOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Code freeze, YYYY-MM-DD"
+        },
+        "submitOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Day it goes to the store, YYYY-MM-DD"
+        },
+        "releaseOn": {
+          "type": "string",
+          "description": "Release day, YYYY-MM-DD"
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "IANA name like Europe/Berlin; reminders go out at 09:00 there. A new plan takes the zone of the last one in the project, else UTC."
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Email of the release owner"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "remindDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 14,
+          "description": "Days before each date the reminder goes out; 1 when left out"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "planned",
+            "frozen",
+            "submitted",
+            "released",
+            "canceled"
+          ]
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "id",
+        "confirm"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
       "openWorldHint": false
     }
   },
@@ -1928,7 +2181,7 @@
   {
     "name": "android_store_publish_upload",
     "title": "Publish an APK upload in the Android store",
-    "description": "Publishes an APK this workspace uploaded to AppForShare in the AppForShare Android store (upload track: the developer's own signed APK, badge \"Uploaded by developer\"; the source track stays \"Built from source\"). check: true (or no confirm) only answers what would happen: mode new (first listing), update (a newer version of the upload listing) or source (listed from source, push a tag instead), what we read from the APK, the problems with their fix (debug or test only build, target below API 24, versionCode not higher, another signing key than earlier releases, the spyware permission set, size over the plan), the sensitive permissions that need a reason, and the plan. To publish, ask the person first and pass confirm: true. A first listing needs summary (up to 80 characters), categories, privacyPolicyUrl and ratingAnswers (all none for an app without mature content, ask the person); an update needs nothing but an optional changelog. Every check runs before a release is made (signature v2/v3 with the developer key, package ownership); then the same automatic review as every store release runs (malware check, code scan, permissions, AI review); nothing waits for a person. A failed check answers check, message and fix. Every plan with an account; Developer role.",
+    "description": "Publishes an APK this workspace uploaded to AppForShare in the AppForShare Android store (upload track: the developer's own signed APK, badge \"Uploaded by developer\"; the source track stays \"Built from source\"). check: true (or no confirm) only answers what would happen: mode new (first listing), update (a newer version of the upload listing) or source (listed from source, push a tag instead), what we read from the APK, the problems with their fix (debug or test only build, target below API 24, versionCode not higher, another signing key than earlier releases, the spyware permission set, size over the plan), the sensitive permissions that need a reason, and the plan. To publish, ask the person first and pass confirm: true. A first listing needs summary (10 to 80 characters that say what the app does, never a link), description (at least 80 characters of its own about the app, links do not count), categories, privacyPolicyUrl and ratingAnswers (all none for an app without mature content, ask the person); an update needs nothing but an optional changelog. Every check runs before a release is made (signature v2/v3 with the developer key, package ownership); then the same automatic review as every store release runs (malware check, code scan, permissions, AI review); nothing waits for a person. A failed check answers check, message and fix. Every plan with an account; Developer role.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1946,11 +2199,13 @@
         },
         "summary": {
           "type": "string",
-          "maxLength": 80
+          "maxLength": 80,
+          "description": "One line that says what the app does; a link is refused"
         },
         "description": {
           "type": "string",
-          "maxLength": 4000
+          "maxLength": 4000,
+          "description": "What the app does and what is in it, at least 80 characters (a first listing)"
         },
         "name": {
           "type": "string",
@@ -2003,7 +2258,7 @@
   {
     "name": "android_store_safety",
     "title": "Android store safety status",
-    "description": "Trust and safety facts of one AppForShare Android store listing of this workspace: whether the listing is taken down (kind REPORT after credible reports, COPYRIGHT or TRADEMARK after a complete notice, STAFF; the public note, and whether the owner can still dispute a report takedown once in the Store tab), releases AppForShare marked unsafe (the kill switch: the public reason, the source RESCAN = the weekly malware rescan matched, REPORT = a rescan started by a malware report matched (the number of reports never marks a release unsafe), STAFF; whether it was live, in which case it is out of the store and the F-Droid compatible repository lists it as KnownVuln so clients warn people who installed it), copies at Google Play or the App Store the author must pull there by hand (AppForShare never removes them), recent reports on the listing (category, the text with links removed, date and what the automatic triage did; never who reported), and copyright or trademark notices (status DISABLED = waiting for the one response of the developer, with evidence, RESPONDED = the sender may reply once within 10 business days, DECISION = AppForShare decides Restore or Keep down, RESTORED, KEPT_DOWN = upheld, WITHDRAWN, REJECTED; sender, work, claimed infringement, the decision reason, whether it counts as upheld), whether the store account is closed (three upheld notices in 12 months) and the upheld count, and the newest asset originality check (outcome PASS, HOLD = waits for proof from the Store tab, REJECT = a famous brand or another live app icon or package id without ownership proof; reasons with the addresses found, attribution notes for free stock images). Nothing comes back on a timer. Reports, rescans and complete notices are decided automatically; a disputed notice is decided by AppForShare; staff can override. Responses and disputes are sent from the Store tab or the mailed link, never from here. Read only. Every plan with an account.",
+    "description": "Trust and safety facts of one AppForShare Android store listing of this workspace: whether the listing is taken down (kind REPORT after credible reports, COPYRIGHT or TRADEMARK after a complete notice, STAFF, ORIGINALITY after a change to the icon or name; the public note, the fix = what the owner can do to bring it back, and whether the owner can still dispute a report takedown once in the Store tab), releases AppForShare marked unsafe (the kill switch: the public reason, the source RESCAN = the weekly malware rescan matched, REPORT = a rescan started by a malware report matched (the number of reports never marks a release unsafe), STAFF; whether it was live, in which case it is out of the store and the F-Droid compatible repository lists it as KnownVuln so clients warn people who installed it), copies at Google Play or the App Store the author must pull there by hand (AppForShare never removes them), recent reports on the listing (category, the text with links removed, date and what the automatic triage did; never who reported), and copyright or trademark notices (status DISABLED = waiting for the one response of the developer, with evidence, RESPONDED = the sender may reply once within 10 business days, DECISION = AppForShare decides Restore or Keep down, RESTORED, KEPT_DOWN = upheld, WITHDRAWN, REJECTED; sender, work, claimed infringement, the decision reason, whether it counts as upheld), whether the store account is closed (three upheld notices in 12 months) and the upheld count, and the newest asset originality check (outcome PASS, HOLD = waits for proof from the Store tab, or, when fixes is not empty, for a change of the listing: the store icon is a framework or template default or the name reads like a marketing line, proof does not clear that, REJECT = a famous brand or another live app icon or package id without ownership proof; reasons with the addresses found, attribution notes for free stock images). Nothing comes back on a timer. Reports, rescans and complete notices are decided automatically; a disputed notice is decided by AppForShare; staff can override. Responses and disputes are sent from the Store tab or the mailed link, never from here. Read only. Every plan with an account.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2060,6 +2315,72 @@
     }
   },
   {
+    "name": "android_store_sdk_status",
+    "title": "AppForShare SDK status of a store app",
+    "description": "The AppForShare SDK of one AppForShare Android store listing of this workspace (install verification and the in-app rating sheet). appKey = the public key the app passes to AppForShare.init. state: NOT_DETECTED (no launch of an app with the SDK and this key yet: waiting for the first launch), VERIFIED (at least one version code sent a handshake whose package name and signing certificate matched the listing), PROBLEM (launches arrived, none matched). lastHandshake = the newest launch (time, status, message, versionCode, sdkVersion, modules, installer). versions = verified version codes with SDK version, modules (core, rating) and install count. problems = launches in the last 30 days that did not verify, grouped by status: PACKAGE_MISMATCH (the key was used by another package), DEBUG_BUILD, CERT_MISMATCH (signed with a certificate no release of the listing uses, for example a local build), NO_RELEASE_CERT (no signed release to compare with yet), with a plain message. liveVersion = the published version and whether it is verified. staticCheck = whether the SDK markers were found in the newest reviewed upload. Installs from Google Play never send anything. Read only. Every plan with an account.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects (optional)"
+        },
+        "app": {
+          "type": "string",
+          "description": "Android package name, for example com.example.app (optional; without project or app, the first store app)"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "android_store_iap_status",
+    "title": "In-app purchases of a store app",
+    "description": "In-app purchases of one AppForShare Android store listing of this workspace (one time products sold through the developer's own Stripe account with Stripe Connect; the developer is the seller). plan.feePercent = AppForShare's fee on this plan, percent of the price (Stripe's processing fee is separate). account = the Stripe connected account: null (not set up; only the workspace owner can set it up, in the browser), state SETUP, REVIEW or READY, country, payout currency. gate.ok = products may go live (payments ready and the live version code sent a verified SDK handshake with the billing module); gate.message says what is missing. products = productId, kind (CONSUMABLE, NON_CONSUMABLE), title, priceText, status (DRAFT, ACTIVE, INACTIVE), sold. last30Days = sales and gross per currency. pendingRefunds = refund requests waiting for the developer (refunded automatically when not answered in time). facts = supported business countries and the refund and payout rules (numbers). Subscriptions are not available yet. Read only. Every plan with an account.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects (optional)"
+        },
+        "app": {
+          "type": "string",
+          "description": "Android package name, for example com.example.app (optional; without project or app, the first store app)"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "android_store_iap_products",
+    "title": "In-app products of a store app",
+    "description": "The in-app products of one AppForShare Android store listing: productId (the id the app passes to AppForShareBilling.launchPurchase), kind (CONSUMABLE or NON_CONSUMABLE), title, description, price (smallest unit of the currency), currency, priceText, status (DRAFT, ACTIVE = for sale, INACTIVE = paused) and sold. gate says whether products may go live now and why not. Read only. Every plan with an account.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "integer",
+          "description": "Project id from list_projects (optional)"
+        },
+        "app": {
+          "type": "string",
+          "description": "Android package name (optional)"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "android_store_reply_review",
     "title": "Reply to an Android store review",
     "description": "Posts (or replaces) the developer's one public reply to a review on this workspace's AppForShare Android store listing; the reply shows under the review on the public page. review = the review id from android_store_reviews. text = plain text, up to 1000 characters, no links or email addresses, no offensive words (refused with the reason otherwise). Show the person the exact reply text and ask before sending, then pass confirm: true. Owner, Admins and maintainers of the listing; Pro and Team.",
@@ -2095,7 +2416,7 @@
   {
     "name": "builder_status",
     "title": "App builder status",
-    "description": "The AI app builder of this workspace: builder credits left (plan credits and pack credits, the monthly amount), the credit price of each action (design, first app, small and large edit, builds), and the builder apps (id, name, status DRAFT, DESIGNED, GENERATED). With app (an id from this list): its AI steps (DESIGN, GENERATE, EDIT with status QUEUED, RUNNING, SUCCEEDED, FAILED; credits used, refunded = true when a step failed and its credits came back, fix attempts, the error), its builds (platform, where it ran, status, credits, refunded), and where the next iOS and Android builds can run with plain cost words: github = Your GitHub (the customer pays their own GitHub Actions minutes, 0 credits), eas_own = Your Expo account (billed by Expo, 0 credits), eas_ours = AppForShare on Expo (credits), self_hosted = AppForShare Linux (Android only, credits); options that are not possible now say why. appleSigning = the saved Apple signing for iOS builds on eas_ours: source workspace (the workspace re-signing certificate is reused, only the profile is per app) or app (the app's own .p12), certificate and profile names and expiry, stale = true when the workspace certificate was replaced after the profile was saved (names and expiry only; it is added in the dashboard, never through this tool). workspaceCertificate = the workspace re-signing certificate and whether it can sign builds. Apps have a kind: MOBILE (Expo, iOS and Android) or WEB (Vite + React site). comments = comments on the design screens (screenId, author, fromClient = written by a client on an approval link, resolved). approvalLinks = client approval links (Pro and Team; open links per app depend on the plan): label, url, state open, revoked or expired, views, the client decision APPROVED or CHANGES_REQUESTED with onCurrentDesign = false when the design changed since. WEB apps: webPreview.url = the current version on its own preview address (every plan; null while previews are off on the server; previews are a test host with a bar on every page, only the current and the previous version keep one), webPreview.switchedOff = true when a Free preview was switched off after webPreview.idleDays without a new version (a new version or an edit turns it back on), webPreview.usage = preview traffic this UTC month in bytes against the plan allowance (over it the preview shows an allowance page until next month), and deploy = the deploy checklist (version, hosting provider netlify or vercel, provider token saved (never shown), domain and DNS records with the live check, public env variables the code reads, secret names only), ready, and the last deploys (status, url, mock = test mode where nothing was uploaded, refunded). aiPausedUntil = set while new AI steps of the workspace wait because too many failed in 24 hours (their credits were given back); say the time. MOBILE apps: mobilePreview = the current version running in the browser (react-native-web, shown in a phone frame on the app page): url (null until ready), status PENDING or BUILDING (about a minute), READY, FAILED with error (the app itself still passed its checks), liveContent = CMSCure texts and lists load live in it; same allowance and switch off rules as web previews. designLock (with app) = null when every screen of the design is open; on Free a design made on Free shows its first screens in full and the rest locked: open, total and lockedScreens (name only); say plainly that an upgrade to Pro or Team opens every screen, and never guess what a locked screen holds. Without app: packs = the credit packs (credits and price in USD cents; Pro and Team, features.creditPacks; bought by the workspace owner in the dashboard, App builder, never through this tool), canBuyPacks, nudges = plain plan notes at a limit (apps used, credits low or out) with where to go; repeat them in words, do not push. Read only. Every plan with an account; Your GitHub and Your Expo account work on every plan for iOS and Android, eas_ours is Pro and Team.",
+    "description": "The AI app builder of this workspace: builder credits left (plan credits and pack credits, the monthly amount; on the Pro trial without a card monthly is 0 and proTrial = the credits given once for the whole trial), the credit price of each action (design, first app, small and large edit, builds), and the builder apps (id, name, status DRAFT, DESIGNED, GENERATED). With app (an id from this list): its AI steps (DESIGN, GENERATE, EDIT with status QUEUED, RUNNING, SUCCEEDED, FAILED; credits used, refunded = true when a step failed and its credits came back, fix attempts, the error), its builds (platform, where it ran, status, credits, refunded), and where the next iOS and Android builds can run with plain cost words: github = Your GitHub (the customer pays their own GitHub Actions minutes, 0 credits), eas_own = Your Expo account (billed by Expo, 0 credits), eas_ours = AppForShare on Expo (credits), self_hosted = AppForShare Linux (Android only, credits); options that are not possible now say why. appleSigning = the saved Apple signing for iOS builds on eas_ours: source workspace (the workspace re-signing certificate is reused, only the profile is per app) or app (the app's own .p12), certificate and profile names and expiry, stale = true when the workspace certificate was replaced after the profile was saved (names and expiry only; it is added in the dashboard, never through this tool). workspaceCertificate = the workspace re-signing certificate and whether it can sign builds. Apps have a kind: MOBILE (Expo, iOS and Android) or WEB (Vite + React site). comments = comments on the design screens (screenId, author, fromClient = written by a client on an approval link, resolved). approvalLinks = client approval links (Pro and Team; open links per app depend on the plan): label, url, state open, revoked or expired, views, the client decision APPROVED or CHANGES_REQUESTED with onCurrentDesign = false when the design changed since. WEB apps: webPreview.url = the current version on its own preview address (every plan; null while previews are off on the server; previews are a test host with a bar on every page, only the current and the previous version keep one), webPreview.switchedOff = true when a Free preview was switched off after webPreview.idleDays without a new version (a new version or an edit turns it back on), webPreview.usage = preview traffic this UTC month in bytes against the plan allowance (over it the preview shows an allowance page until next month), and deploy = the deploy checklist (version, hosting provider netlify or vercel, provider token saved (never shown), domain and DNS records with the live check, public env variables the code reads, secret names only), ready, and the last deploys (status, url, mock = test mode where nothing was uploaded, refunded). aiPausedUntil = set while new AI steps of the workspace wait because too many failed in 24 hours (their credits were given back); say the time. MOBILE apps: mobilePreview = the current version running in the browser (react-native-web, shown in a phone frame on the app page): url (null until ready), status PENDING or BUILDING (about a minute), READY, FAILED with error (the app itself still passed its checks), liveContent = CMSCure texts and lists load live in it; same allowance and switch off rules as web previews. designLock (with app) = null when every screen of the design is open; on Free a design made on Free shows its first screens in full and the rest locked: open, total and lockedScreens (name only); say plainly that an upgrade to Pro or Team opens every screen, and never guess what a locked screen holds. Without app: packs = the credit packs (credits and price in USD cents; Pro and Team, features.creditPacks; bought by the workspace owner in the dashboard, App builder, never through this tool), canBuyPacks, nudges = plain plan notes at a limit (apps used, credits low or out) with where to go; repeat them in words, do not push. Read only. Every plan with an account; Your GitHub and Your Expo account work on every plan for iOS and Android, eas_ours is Pro and Team.",
     "inputSchema": {
       "type": "object",
       "properties": {

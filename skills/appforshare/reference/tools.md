@@ -43,6 +43,7 @@ read tools; an upload token adds `create_upload_link` and `upload_from_url`.
 | `release_defaults` | Saved release defaults per shared store app: What's New per language, phased release, Play track and percent | Pro |
 | `github_build_run` | Recent AppForShare runs on the workspace's GitHub Actions; with `run`, one run and the AI explanation of a failure if there is one | Pro |
 | `release_overview` | One version of an app: builds per platform, checklist and approvals, open blockers, store state, Android vitals (crash and ANR rate, Team), timeline. Give `version` and `app` | Team (Pro without the checklist) |
+| `list_planned_releases` | Release calendar of a project: planned versions with freeze, submit and release dates, status, release owner and what repeats | Team |
 | `list_tester_groups` | Groups with member counts and projects | Team |
 | `list_access_codes` | Per tester access codes of a build or extra link: label, devices used, state (the codes are never shown again) | Team |
 | `rollout_plan` | Scheduled Google Play rollout plans of a shared app: steps, next step time, status and why | Team |
@@ -86,6 +87,7 @@ read tools; an upload token adds `create_upload_link` and `upload_from_url`.
 | `github_build_run` with `explain: true` | Writes the AI explanation of a failed run; uses 1 AI action, never changes code | Pro |
 | `set_release_defaults` | Saves `whatsNew`, `phased`, `playTrack`, `playPercent` for one shared store app; only saved in AppForShare, never sent to a store | Pro |
 | `tick_release_step` | Ticks (or `done: false` unticks) one checklist step by `key` | Team |
+| `plan_release`, `update_planned_release` | Plans a release (dates, platforms, owner by email, notes, repeat every 1 to 4 weeks with a rotation) or changes one by its id. The owner is reminded before each date; nothing is sent to a store | Team |
 | `task_from_feedback` | Adds a task to the project board from a feedback report | Team |
 | `request_builder_backend_change` | Makes or changes the backend draft of a builder `app` from a plain words `request`; costs builder credits (backendSpec or backendEdit, given back if it fails); then `builder_backend_status`. npm server only | Every plan with an account |
 | `apply_builder_backend` | Makes the waiting backend changes live. Changes that remove data come back in `needsConfirm` and nothing changes; after the person agrees, call again with `confirmDataLoss: true` (a backup is taken first). npm server only | Pro |

@@ -66,6 +66,9 @@ npx appforshare link rm <link>
 npx appforshare retire <id|slug> [--reason "Crashes on login"]   # --undo brings it back
 npx appforshare email <id|slug> --to a@example.com,b@example.com
 npx appforshare delete <id|slug> --yes
+npx appforshare release calendar --app <bundle id>               # Team, planned releases and their owners
+npx appforshare release plan <version> --app <bundle id> --platforms ios,android --date <YYYY-MM-DD> --owner <email>   # Team
+npx appforshare release plan-update <planned id> --app <bundle id> --status frozen       # Team
 npx appforshare send-feedback <feedback id> --to linear|jira
 npx appforshare feedback-task <feedback id>                      # Team
 npx appforshare feedback reply <feedback id> --text "..."        # Team, emails the tester once
@@ -73,5 +76,7 @@ npx appforshare testers add <emails> [--project <id>] [--groups <names>] [--no-n
 npx appforshare testers remove <emails> [--project <id>]         # Team
 npx appforshare distribute <id|slug> --groups <names> --testers <emails>                 # Team
 ```
+
+The release calendar plans and reminds the release owner; it never sends anything to a store. `--every 2 --rotation <emails>` repeats a plan with owners in turn.
 
 `promote --force` passes the Team release checklist gate and is for Admins only; use it only when the person asks.
